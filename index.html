@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Encode+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="dong-ui/theme.css">
   <link rel="stylesheet" href="/ui/shell.css?v=1">
-  <link rel="stylesheet" href="styles.css?v=7">
+  <link rel="stylesheet" href="styles.css?v=8">
   <script src="dong-ui/theme.js"></script>
 </head>
 <body class="dx">
@@ -18,27 +18,89 @@
     <a class="dx-home" href="/" aria-label="Home">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
     </a>
-    <h1 class="dx-title">Morning Brief</h1>
+    <h1 id="app-title" class="dx-title">Morning Brief</h1>
     <div class="dx-actions">
       <span id="sync-label"></span>
       <button type="button" data-dong-theme-toggle aria-label="Toggle color theme"></button>
     </div>
   </header>
   <main class="dx-main">
-    <p id="weather" class="weather-line dx-card"></p>
-    <a class="journal-link dx-btn dx-btn--ghost" href="https://dong-xuyong.github.io/journal/">Open journal</a>
-    <section id="sunlight" class="dx-card"></section>
-    <section id="brief" class="dx-card">
-      <button type="button" id="play" class="dx-btn" aria-pressed="false">Play</button>
-      <span id="mins" class="mins"></span>
-      <p id="brief-text"></p>
-    </section>
+    <nav class="mode-tabs dx-tabs" role="tablist" aria-label="Mirror">
+      <button type="button" class="dx-tab" id="tab-brief" role="tab" aria-selected="true" aria-controls="panel-brief">Brief</button>
+      <button type="button" class="dx-tab" id="tab-swipe" role="tab" aria-selected="false" aria-controls="panel-swipe" tabindex="-1">Swipe</button>
+      <button type="button" class="dx-tab" id="tab-saved" role="tab" aria-selected="false" aria-controls="panel-saved" tabindex="-1">Saved</button>
+    </nav>
+    <div id="panel-brief" class="mode-panel" role="tabpanel" aria-labelledby="tab-brief">
+      <p id="weather" class="weather-line dx-card"></p>
+      <a class="journal-link dx-btn dx-btn--ghost" href="https://dong-xuyong.github.io/journal/">Open journal</a>
+      <section id="sunlight" class="dx-card"></section>
+      <section id="brief" class="dx-card">
+        <button type="button" id="play" class="dx-btn" aria-pressed="false">Play</button>
+        <span id="mins" class="mins"></span>
+        <p id="brief-text"></p>
+      </section>
+    </div>
+    <div id="panel-swipe" class="mode-panel" role="tabpanel" aria-labelledby="tab-swipe" hidden>
+      <p id="swipe-live" class="sr-only" aria-live="polite"></p>
+      <section class="swipe-progress dx-card">
+        <div class="swipe-progress-row">
+          <div class="goal-ring" id="swipe-ring-wrap" role="img" aria-label="0 of 20 cards today">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="goal-ring-track" cx="60" cy="60" r="46"></circle>
+              <circle class="goal-ring-value" id="swipe-ring" cx="60" cy="60" r="46"></circle>
+            </svg>
+            <div class="goal-ring-label">
+              <strong id="swipe-count">0/20</strong>
+              <span>today</span>
+            </div>
+          </div>
+          <div class="swipe-progress-copy">
+            <p id="swipe-today">Today · 0 / 20</p>
+            <div id="swipe-bar" class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="20" aria-valuenow="0" aria-label="Today's progress">
+              <div id="swipe-fill" class="progress-fill"></div>
+            </div>
+            <p id="swipe-sync" class="swipe-sync"></p>
+          </div>
+        </div>
+      </section>
+      <div class="topic-chips" role="group" aria-label="Topic">
+        <button type="button" class="chip is-active" data-topic="all" aria-pressed="true">All</button>
+        <button type="button" class="chip" data-topic="ai" aria-pressed="false">AI/tech</button>
+        <button type="button" class="chip" data-topic="fitness" aria-pressed="false">Fitness</button>
+        <button type="button" class="chip" data-topic="academic" aria-pressed="false" title="Thesis and academic news: GenAI, RAG, information systems">Thesis</button>
+      </div>
+      <p id="swipe-status" class="dx-card" hidden></p>
+      <article id="swipe-card" class="swipe-card dx-card" tabindex="0" hidden aria-roledescription="news card">
+        <p id="swipe-gesture" class="swipe-gesture" aria-hidden="true"></p>
+        <p id="swipe-topic" class="topic-pill"></p>
+        <h2 id="swipe-headline"></h2>
+        <p id="swipe-summary"></p>
+        <p class="swipe-meta"><a id="swipe-link" target="_blank" rel="noopener noreferrer"></a></p>
+      </article>
+      <div id="swipe-actions" class="swipe-actions" hidden>
+        <button type="button" id="swipe-skip" class="dx-btn dx-btn--ghost">Skip</button>
+        <button type="button" id="swipe-save" class="dx-btn dx-btn--ghost">Save</button>
+        <button type="button" id="swipe-understood" class="dx-btn">Understood</button>
+      </div>
+      <p id="swipe-legend" class="swipe-legend" hidden>Swipe left to skip, right for understood, up to save.</p>
+      <section id="swipe-done" class="swipe-done dx-card" hidden>
+        <p id="swipe-done-text"></p>
+        <button type="button" id="swipe-more" class="dx-btn" hidden>Study more</button>
+        <button type="button" id="swipe-open-saved" class="dx-btn dx-btn--ghost">Saved</button>
+      </section>
+    </div>
+    <div id="panel-saved" class="mode-panel" role="tabpanel" aria-labelledby="tab-saved" hidden>
+      <div id="saved-list"></div>
+      <p id="saved-empty" class="dx-card">Nothing saved yet. Swipe up or tap Save on a card.</p>
+    </div>
   </main>
   <footer id="connect" hidden>
     <button type="button" id="connect-btn" class="dx-btn">Connect GitHub</button>
   </footer>
   <script src="dong-ui/gh-sync.js"></script>
   <script src="core.js?v=5"></script>
-  <script src="app.js?v=6"></script>
+  <script src="swipe-core.js?v=1"></script>
+  <script src="app.js?v=7"></script>
+  <script src="swipe.js?v=1"></script>
 </body>
 </html>

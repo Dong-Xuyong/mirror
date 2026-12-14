@@ -56,6 +56,9 @@
 
   function persist() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (err) {}
+    try {
+      document.dispatchEvent(new CustomEvent("mirror-brief", { detail: store }));
+    } catch (err) {}
   }
 
   function node(tag, className, text) {
