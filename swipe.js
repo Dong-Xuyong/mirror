@@ -314,6 +314,13 @@
     window.setTimeout(apply, 180);
   }
 
+  function setTitle(text) {
+    var link = els.title.querySelector(".dx-title-link");
+    if (link) link.textContent = text;
+    else els.title.textContent = text;
+    document.title = text;
+  }
+
   function showMode(next) {
     mode = next;
     els.brief.hidden = next !== "brief";
@@ -325,8 +332,7 @@
       if (on) els.tabs[key].removeAttribute("tabindex");
       else els.tabs[key].setAttribute("tabindex", "-1");
     });
-    els.title.textContent = next === "swipe" ? "Swipe News" : next === "saved" ? "Saved" : "Morning Brief";
-    document.title = els.title.textContent;
+    setTitle(next === "swipe" ? "Swipe News" : next === "saved" ? "Saved" : "Brief");
     if (next === "saved") renderSaved();
   }
 

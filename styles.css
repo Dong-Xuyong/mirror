@@ -12,6 +12,37 @@ body.dx {
   flex: 0 1 auto;
 }
 
+/* Shell's .dx-title clips overflow. Let the focus ring paint, and keep the
+   short title from turning into an ellipsis on a narrow phone. */
+.dx-header .dx-title {
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.dx-title-link {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 4px;
+  margin-left: -4px;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-decoration: none;
+  border-radius: 10px;
+}
+
+.dx-title-link:visited {
+  color: inherit;
+}
+
+.dx-title-link:focus-visible {
+  outline: 2px solid var(--dx-accent, #1d4ed8);
+  outline-offset: 2px;
+}
+
 #sync-label {
   min-width: 0;
   max-width: 34vw;
