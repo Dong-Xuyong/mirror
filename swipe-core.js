@@ -8,6 +8,14 @@
     fitness: { id: "fitness", label: "Fitness" },
     academic: { id: "academic", label: "Thesis" }
   };
+  var DISPLAY_TAGS = {
+    "genai-rag": { id: "genai-rag", label: "GenAI / RAG" },
+    ai: { id: "ai", label: "AI & Tech" },
+    career: { id: "career", label: "Career" },
+    academic: { id: "academic", label: "Thesis" },
+    fitness: { id: "fitness", label: "Fitness" },
+    wiki: { id: "wiki", label: "Wiki" }
+  };
   var HOSTS = {
     "youtu.be": "YouTube",
     "youtube.com": "YouTube",
@@ -190,6 +198,7 @@
     var topic;
     var published;
     var source;
+    var why;
     if (!raw || typeof raw !== "object") return null;
     url = safeHttp(raw.url);
     headline = cleanSpace(raw.headline || raw.title || "");
@@ -198,7 +207,8 @@
     topic = isTopic(raw.topic) ? raw.topic : classifyTopic(url, headline, summary, fallbackTopic);
     published = typeof raw.publishedAt === "string" && raw.publishedAt ? raw.publishedAt : lisbonNoon(dayKey);
     source = typeof raw.source === "string" && raw.source.trim() ? raw.source.trim() : sourceFromUrl(url);
-    return {
+    why = typeof raw.whyForJobHunt === "string" ? cleanSpace(raw.whyForJobHunt) : (typeof raw.why === "string" ? cleanSpace(raw.why) : "");
+    var out = {
       id: typeof raw.id === "string" && raw.id ? raw.id : itemId(url, headline),
       headline: headline,
       summary: truncateSummary(summary),
@@ -207,6 +217,9 @@
       publishedAt: published,
       topic: topic
     };
+    if (why) out.why = truncateSummary(why, 240);
+    if (raw.isWiki) out.isWiki = true;
+    return out;
   }
 
   function pushUnique(list, seen, item) {
@@ -268,8 +281,114 @@
       source: "Wiki",
       url: url,
       publishedAt: lisbonNoon(dayKey),
-      topic: "academic"
+      topic: "academic",
+      isWiki: true
     };
+  }
+
+  function hashSeed(str) {
+    var s = String(str || "");
+    var h = 2166136261;
+    var i;
+    for (i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h >>> 0;
+  }
+
+  function cleanWikiDef(text) {
+    var s = truncateSummary(text);
+    if (!s) return "";
+    s = s.replace(/[\s,;:—–-]+$/, "");
+    if (!/[.!?…]$/.test(s)) s += "\u2026";
+    return s;
+  }
+
+  function wikiCardsFromPool(pool, dayKey, count, offset) {
+    var concepts = pool && Array.isArray(pool.concepts) ? pool.concepts : [];
+    var valid = [];
+    var i;
+    var c;
+    var url;
+    var def;
+    var title;
+    var limit = count || 6;
+    var step = offset || 0;
+    var seed;
+    var start;
+    var out = [];
+    var seen = Object.create(null);
+    for (i = 0; i < concepts.length; i++) {
+      c = concepts[i];
+      if (!c || typeof c !== "object") continue;
+      title = cleanSpace(c.title || "");
+      def = cleanSpace(c.definition || "");
+      url = safeHttp(c.url || (c.slug ? "https://dong-xuyong.github.io/wiki-flashcards/#/c/" + encodeURIComponent(c.slug) : ""));
+      if (!title || !def || def.length < 30 || !url) continue;
+      valid.push({ title: title, def: def, url: url, slug: c.slug || "" });
+    }
+    if (!valid.length) return out;
+    seed = hashSeed(String(dayKey || "default") + ":" + String(step));
+    start = seed % valid.length;
+    var stride = valid.length > 7 ? 7 : 1;
+    for (i = 0; i < valid.length && out.length < limit; i++) {
+      c = valid[(start + i * stride) % valid.length];
+      var id = itemId(c.url, c.title);
+      if (seen[id]) continue;
+      seen[id] = true;
+      out.push({
+        id: id,
+        headline: c.title,
+        summary: cleanWikiDef(c.def),
+        source: "Wiki",
+        url: c.url,
+        publishedAt: lisbonNoon(dayKey || ""),
+        topic: "academic",
+        isWiki: true
+      });
+    }
+    return out;
+  }
+
+  function displayTag(item) {
+    var blob;
+    var title;
+    var url;
+    if (!item || typeof item !== "object") return "ai";
+    if (item.isWiki || item.source === "Wiki") return "wiki";
+    if (item.topic === "fitness") return "fitness";
+    title = String(item.headline || "");
+    blob = (title + " " + String(item.summary || "")).toLowerCase();
+    url = String(item.url || "").toLowerCase();
+    if (/\b(hiring|vagas|recruit|career|job market|consultancy|interview|roles? more than doubled|upskilling|salary)\b/i.test(blob)) {
+      return "career";
+    }
+    if (/\b(rag|retriev|rerank|vector|pinecone|qdrant|embedding|hybrid search|evals?|promptfoo|ragas|langfuse|observability|trajectory|trace spans?)\b/i.test(blob)) {
+      return "genai-rag";
+    }
+    if (item.topic === "academic" || url.indexOf("arxiv.org") !== -1) {
+      return "academic";
+    }
+    return "ai";
+  }
+
+  function readingTime(item) {
+    var text = item ? (String(item.headline || "") + " " + String(item.summary || "") + " " + String(item.why || "")) : "";
+    var words = text.trim() ? text.trim().split(/\s+/).length : 0;
+    var isVideo = item && (item.source === "YouTube" || /youtu\.be|youtube\.com/i.test(String(item.url || "")));
+    var isPaper = item && (item.source === "arXiv" || /arxiv\.org/i.test(String(item.url || "")));
+    var seconds = Math.max(15, Math.round((words / 220) * 60));
+    var minutes = Math.max(1, Math.round(seconds / 60));
+    var label;
+    if (seconds < 45) label = isVideo ? "30s brief · video" : isPaper ? "30s brief · paper" : "30s skim";
+    else label = minutes + " min" + (isVideo ? " · video" : isPaper ? " · paper" : " read");
+    return { seconds: seconds, minutes: minutes, label: label };
+  }
+
+  function isFreshToday(item, today) {
+    if (!item || !today || typeof item.publishedAt !== "string") return false;
+    return item.publishedAt.slice(0, 10) === today;
   }
 
   function normalizeFeed(doc) {
@@ -313,19 +432,110 @@
     if (card && items.length < DAILY_GOAL && !items.some(function (item) { return item.id === card.id; })) {
       items.push(card);
     }
-    feed = {
-      version: 1,
-      date: today || "",
-      generatedAt: "",
-      goal: DAILY_GOAL,
-      items: items
+    if (items.length) {
+      feed = {
+        version: 1,
+        date: today || "",
+        generatedAt: "",
+        goal: DAILY_GOAL,
+        items: items
+      };
+      return { feed: feed, source: "fallback" };
+    }
+    if (opts && opts.latest && Array.isArray(opts.latest.items) && opts.latest.items.length) {
+      return { feed: normalizeFeed(opts.latest), source: "recent" };
+    }
+    if (opts && opts.wikiPool) {
+      items = wikiCardsFromPool(opts.wikiPool, today, 8, 0);
+      if (items.length) {
+        return {
+          feed: { version: 1, date: today || "", generatedAt: "", goal: DAILY_GOAL, items: items },
+          source: "wiki-pool"
+        };
+      }
+    }
+    return {
+      feed: { version: 1, date: today || "", generatedAt: "", goal: DAILY_GOAL, items: [] },
+      source: "empty"
     };
-    return { feed: feed, source: items.length ? "fallback" : "empty" };
   }
 
   function filterItems(items, topic) {
     if (!topic || topic === "all") return (items || []).slice();
-    return (items || []).filter(function (item) { return item.topic === topic; });
+    if (topic === "ai" || topic === "fitness" || topic === "academic") {
+      return (items || []).filter(function (item) { return item.topic === topic; });
+    }
+    if (topic === "tech") {
+      return (items || []).filter(function (item) { return displayTag(item) === "ai"; });
+    }
+    return (items || []).filter(function (item) { return displayTag(item) === topic; });
+  }
+
+  function tagCounts(items, actions) {
+    var counts = { all: { total: 0, unread: 0 } };
+    var list = items || [];
+    var i;
+    var item;
+    var tag;
+    var isDone;
+    for (i = 0; i < list.length; i++) {
+      item = list[i];
+      tag = displayTag(item);
+      if (tag === "ai") tag = "tech";
+      isDone = !!(actions && actions[item.id] && actions[item.id].action);
+      counts.all.total += 1;
+      if (!isDone) counts.all.unread += 1;
+      if (!counts[tag]) counts[tag] = { total: 0, unread: 0 };
+      counts[tag].total += 1;
+      if (!isDone) counts[tag].unread += 1;
+    }
+    return counts;
+  }
+
+  function topHeadlines(items, actions, limit, today) {
+    var cap = limit || 3;
+    var unread = (items || []).filter(function (item) {
+      return !(actions && actions[item.id] && actions[item.id].action);
+    });
+    if (!today) return unread.slice(0, cap);
+    var fresh = [];
+    var rest = [];
+    var i;
+    for (i = 0; i < unread.length; i++) {
+      if (isFreshToday(unread[i], today)) fresh.push(unread[i]);
+      else rest.push(unread[i]);
+    }
+    return fresh.concat(rest).slice(0, cap);
+  }
+
+  function sessionStats(items, actions, today) {
+    var list = items || [];
+    var saved = 0;
+    var understood = 0;
+    var skipped = 0;
+    var remaining = 0;
+    var freshUnread = 0;
+    var i;
+    var act;
+    for (i = 0; i < list.length; i++) {
+      act = actions && actions[list[i].id];
+      if (act && act.action === "save") saved += 1;
+      else if (act && act.action === "understood") understood += 1;
+      else if (act && act.action === "skip") skipped += 1;
+      else {
+        remaining += 1;
+        if (isFreshToday(list[i], today)) freshUnread += 1;
+      }
+    }
+    return {
+      total: list.length,
+      done: saved + understood + skipped,
+      remaining: remaining,
+      saved: saved,
+      understood: understood,
+      skipped: skipped,
+      freshUnread: freshUnread
+    };
   }
 
   function dayRecord(state, day) {
@@ -344,6 +554,7 @@
     var windowItems = extended ? list : list.slice(0, goal);
     var done = 0;
     var next = null;
+    var peek = null;
     var i;
     var act;
     var remainingExtras = 0;
@@ -352,6 +563,7 @@
       act = actions && actions[windowItems[i].id];
       if (act && act.action) done += 1;
       else if (!next) next = windowItems[i];
+      else if (!peek) peek = windowItems[i];
     }
     for (i = goal; i < list.length; i++) {
       act = actions && actions[list[i].id];
@@ -361,8 +573,10 @@
       goal: goal,
       done: done,
       total: total,
+      remaining: Math.max(0, total - done),
       complete: total > 0 && !next,
       next: next,
+      peek: peek,
       canStudyMore: !extended && remainingExtras > 0 && goal > 0 && done >= goal,
       label: "Today \u00b7 " + done + " / " + (total || DAILY_GOAL)
     };
@@ -426,6 +640,45 @@
     rec.updatedAt = at || rec.updatedAt;
     next.days[day] = rec;
     if (at) next.updatedAt = at;
+    return next;
+  }
+
+  function undoAction(state, day, id, prevAction, hadSavedBefore, at) {
+    var next = cloneState(state);
+    var rec;
+    if (!day || !id) return next;
+    rec = dayRecord(next, day);
+    if (prevAction && prevAction.action) {
+      rec.actions[id] = prevAction;
+    } else {
+      delete rec.actions[id];
+    }
+    if (at) {
+      rec.updatedAt = at;
+      next.updatedAt = at;
+    }
+    next.days[day] = rec;
+    if (!hadSavedBefore) {
+      next.saved = next.saved.filter(function (s) { return !s || s.id !== id; });
+    }
+    return next;
+  }
+
+  function removeSaved(state, id, at) {
+    var next = cloneState(state);
+    if (!id) return next;
+    next.saved = next.saved.filter(function (s) { return !s || s.id !== id; });
+    if (at) next.updatedAt = at;
+    return next;
+  }
+
+  function applyBatchAction(state, day, items, action, at) {
+    var next = cloneState(state);
+    var i;
+    if (!Array.isArray(items) || !items.length) return next;
+    for (i = 0; i < items.length; i++) {
+      next = applyAction(next, day, items[i], action, at);
+    }
     return next;
   }
 
@@ -556,21 +809,32 @@
     DAILY_GOAL: DAILY_GOAL,
     SUMMARY_MAX: SUMMARY_MAX,
     TOPICS: TOPICS,
+    DISPLAY_TAGS: DISPLAY_TAGS,
     blankState: blankState,
     itemId: itemId,
     truncateSummary: truncateSummary,
     sourceFromUrl: sourceFromUrl,
     classifyTopic: classifyTopic,
+    displayTag: displayTag,
+    readingTime: readingTime,
+    isFreshToday: isFreshToday,
     lisbonNoon: lisbonNoon,
     asItem: asItem,
     fromDays: fromDays,
     insightCard: insightCard,
+    wikiCardsFromPool: wikiCardsFromPool,
     normalizeFeed: normalizeFeed,
     selectFeed: selectFeed,
     filterItems: filterItems,
+    tagCounts: tagCounts,
+    topHeadlines: topHeadlines,
+    sessionStats: sessionStats,
     dayRecord: dayRecord,
     session: session,
     applyAction: applyAction,
+    applyBatchAction: applyBatchAction,
+    undoAction: undoAction,
+    removeSaved: removeSaved,
     extendDay: extendDay,
     mergeState: mergeState,
     savedItems: savedItems,
