@@ -15,12 +15,20 @@
 
   var STORE_KEY = "mirror-brief";
   var SUN_FALLBACK = "Morning sunlight. No caffeine after 14:00.";
+  var RATES = [1, 1.25, 1.5];
   var els = {
     syncLabel: must("sync-label"),
+    briefDate: must("brief-date"),
+    todayLink: must("brief-today-link"),
+    weatherIcon: must("weather-icon"),
     weather: must("weather"),
+    weatherSub: must("weather-sub"),
+    weatherTemps: must("weather-temps"),
     sunlight: must("sunlight"),
     brief: must("brief"),
     play: must("play"),
+    playLabel: must("play-label"),
+    playRate: must("play-rate"),
     mins: must("mins"),
     briefText: must("brief-text"),
     connect: must("connect"),
@@ -29,6 +37,22 @@
   var store = readStore();
   var cur = lisbonDay();
   var speechGen = 0;
+  var rateIndex = 0;
+  var refreshTimer = null;
+
+  var WEATHER_SVGS = {
+    sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>',
+    "partly-cloudy": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2M4.93 4.93l1.41 1.41M20 12h2M17.66 6.34l1.41-1.41M8 12a4 4 0 0 1 7.46-2"/><path d="M16 19H7a4 4 0 1 1 .8-7.92A5 5 0 0 1 17.5 13 3 3 0 0 1 16 19z"/></svg>',
+    cloud: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H7a4 4 0 1 1 .9-7.9A5.5 5.5 0 0 1 18.5 12a3.5 3.5 0 0 1-1 7z"/></svg>',
+    fog: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10h16M3 14h18M6 18h12M7 6h10"/></svg>',
+    rain: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 13H7a4 4 0 1 1 .8-7.9A5 5 0 0 1 17.5 7a3 3 0 0 1-1.5 6z"/><path d="M8 17v3M12 17v3M16 17v3"/></svg>',
+    snow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/></svg>',
+    storm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 13H7a4 4 0 1 1 .8-7.9A5 5 0 0 1 17.5 7a3 3 0 0 1-1.5 6z"/><path d="M13 13l-2 4h3l-2 4"/></svg>'
+  };
+
+  var SUN_SVG = '<svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>';
+  var PLAY_SVG = '<svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7z"/></svg>';
+  var STOP_SVG = '<svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
 
   function must(id) {
     var el = document.getElementById(id);
@@ -103,55 +127,119 @@
     return text || SUN_FALLBACK;
   }
 
+  function paintWeather(day) {
+    var todayKey = lisbonDay();
+    var weather = day && day.weather && typeof day.weather === "object" ? day.weather : null;
+    var hubWeather = day && day.hubWeather && typeof day.hubWeather === "object" ? day.hubWeather : null;
+    var meta = MirrorCore.weatherMeta(weather, hubWeather);
+    var summary = weather ? asText(weather.summary).trim() : "";
+    var subParts = [];
+
+    els.briefDate.textContent = MirrorCore.label(cur);
+    els.todayLink.hidden = cur === todayKey;
+    els.weatherIcon.innerHTML = WEATHER_SVGS[meta.icon] || WEATHER_SVGS.sun;
+    els.weather.textContent = summary || "No forecast loaded yet.";
+
+    if (meta.condition) subParts.push(meta.condition);
+    if (meta.rainMm != null && meta.rainMm > 0) subParts.push(meta.rainMm + " mm rain");
+    if (subParts.length) {
+      els.weatherSub.textContent = subParts.join(" \u00b7 ");
+      els.weatherSub.hidden = false;
+    } else {
+      els.weatherSub.textContent = "";
+      els.weatherSub.hidden = true;
+    }
+
+    els.weatherTemps.textContent = "";
+    if (meta.hiC != null && meta.loC != null) {
+      els.weatherTemps.appendChild(document.createTextNode(meta.hiC + "\u00b0 "));
+      els.weatherTemps.appendChild(node("span", "temp-lo", "/ " + meta.loC + "\u00b0"));
+      els.weatherTemps.hidden = false;
+    } else if (meta.hiC != null) {
+      els.weatherTemps.textContent = meta.hiC + "\u00b0";
+      els.weatherTemps.hidden = false;
+    } else {
+      els.weatherTemps.hidden = true;
+    }
+  }
+
   function paintSunlight(day) {
-    els.sunlight.textContent = "";
+    els.sunlight.innerHTML = SUN_SVG;
     els.sunlight.appendChild(node("p", "sun-text", sunLine(day)));
   }
 
-  function weatherLine(day) {
-    var weather = day && day.weather && typeof day.weather === "object" ? day.weather : null;
-    var summary = weather ? asText(weather.summary).trim() : "";
-    var hi = weather && Number.isFinite(weather.hiC) ? String(weather.hiC) : "";
-    var lo = weather && Number.isFinite(weather.loC) ? String(weather.loC) : "";
-    var temps = "";
-    var line = MirrorCore.label(cur);
-    if (hi && lo) temps = hi + "\u00b0 / " + lo + "\u00b0";
-    else if (hi) temps = hi + "\u00b0";
-    line += " \u00b7 " + (summary || "No weather yet.");
-    if (temps) line += " " + temps;
-    return line;
+  function paintPlayButton(playing) {
+    els.play.innerHTML = (playing ? STOP_SVG : PLAY_SVG) + '<span id="play-label">' + (playing ? "Stop" : "Listen") + "</span>";
+    els.playLabel = els.play.querySelector("#play-label");
+    els.play.setAttribute("aria-pressed", playing ? "true" : "false");
   }
 
   function paintBrief(day) {
     var brief = briefString(day).trim();
     var mins = brief ? MirrorCore.minutes(brief) : 0;
-    els.briefText.textContent = brief || "No brief yet.";
-    els.briefText.classList.toggle("muted", !brief);
-    els.mins.textContent = mins ? "About " + mins + " min" : "";
+    var parsed = MirrorCore.parseBrief(brief);
+    var i;
+    var block;
+    var box;
+
+    els.briefText.textContent = "";
+    if (!brief || parsed.mode === "empty") {
+      els.briefText.appendChild(
+        node(
+          "p",
+          "brief-para brief-para--muted",
+          hasToken() ? "No brief written for this day yet." : "Connect GitHub below to load your daily Morning Brief."
+        )
+      );
+    } else if (parsed.mode === "structured") {
+      for (i = 0; i < parsed.blocks.length; i++) {
+        block = parsed.blocks[i];
+        if (block.label) {
+          box = node("div", "brief-block brief-block--" + block.kind);
+          box.appendChild(node("span", "brief-block-label", block.label));
+          box.appendChild(node("p", "brief-block-text", block.text));
+          els.briefText.appendChild(box);
+        } else {
+          els.briefText.appendChild(node("p", "brief-para", block.text));
+        }
+      }
+    } else {
+      for (i = 0; i < parsed.blocks.length; i++) {
+        els.briefText.appendChild(node("p", "brief-para", parsed.blocks[i].text));
+      }
+    }
+
+    els.mins.textContent = mins ? "~" + mins + " min listen" : "";
     els.play.disabled = !brief;
+    els.playRate.disabled = !brief;
     if (!brief) stopSpeech();
   }
 
   function render() {
     var day = dayOf(cur);
-    els.weather.textContent = weatherLine(day);
+    paintWeather(day);
     paintSunlight(day);
     paintBrief(day);
   }
 
-  function englishVoice() {
-    var voices = window.speechSynthesis.getVoices();
+  function pickVoice(lang) {
+    var voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+    var prefix = lang.toLowerCase().slice(0, 2);
     var i;
     var voice;
     for (i = 0; i < voices.length; i++) {
       voice = voices[i];
-      if (voice.lang && voice.lang.toLowerCase().indexOf("en") === 0 && /samantha|google uk english female|google us english/i.test(voice.name)) {
+      if (!voice.lang || voice.lang.toLowerCase().indexOf(prefix) !== 0) continue;
+      if (prefix === "en" && /samantha|google uk english female|google us english/i.test(voice.name)) {
+        return voice;
+      }
+      if (prefix === "pt" && /pt-pt|portugal|joana|catarina|google portugu/i.test(voice.name + " " + voice.lang)) {
         return voice;
       }
     }
     for (i = 0; i < voices.length; i++) {
       voice = voices[i];
-      if (voice.lang && voice.lang.toLowerCase().indexOf("en") === 0) return voice;
+      if (voice.lang && voice.lang.toLowerCase().indexOf(prefix) === 0) return voice;
     }
     return null;
   }
@@ -162,8 +250,7 @@
 
   function finishSpeech(gen) {
     if (gen !== speechGen) return;
-    els.play.textContent = "Play";
-    els.play.setAttribute("aria-pressed", "false");
+    paintPlayButton(false);
   }
 
   function stopSpeech() {
@@ -174,34 +261,38 @@
 
   function startSpeech(text) {
     var utt;
+    var lang;
     var voice;
     var gen;
     if (!window.speechSynthesis || typeof SpeechSynthesisUtterance !== "function") return false;
     speechGen += 1;
     gen = speechGen;
     window.speechSynthesis.cancel();
+    lang = MirrorCore.detectSpeechLang(text);
     utt = new SpeechSynthesisUtterance(text);
-    voice = englishVoice();
+    voice = pickVoice(lang);
     if (voice) {
       utt.voice = voice;
-      utt.lang = voice.lang || "en-US";
+      utt.lang = voice.lang || lang;
       rememberLabel(voice.name + " " + (voice.lang || ""));
     } else {
-      utt.lang = "en-US";
+      utt.lang = lang;
     }
-    utt.rate = 1;
+    utt.rate = RATES[rateIndex] || 1;
     utt.onend = function () { finishSpeech(gen); };
     utt.onerror = function () { finishSpeech(gen); };
     function say() {
       if (gen !== speechGen) return;
       window.speechSynthesis.speak(utt);
     }
-    window.speechSynthesis.addEventListener("voiceschanged", function once() {
-      window.speechSynthesis.removeEventListener("voiceschanged", once);
-      voice = englishVoice();
-      if (voice) utt.voice = voice;
-      say();
-    });
+    if (window.speechSynthesis.getVoices().length === 0 && window.speechSynthesis.addEventListener) {
+      window.speechSynthesis.addEventListener("voiceschanged", function once() {
+        window.speechSynthesis.removeEventListener("voiceschanged", once);
+        voice = pickVoice(lang);
+        if (voice) utt.voice = voice;
+        say();
+      });
+    }
     say();
     return true;
   }
@@ -214,11 +305,22 @@
       return;
     }
     if (!startSpeech(brief)) {
-      els.play.textContent = "Speech is unavailable in this browser";
+      if (els.playLabel) els.playLabel.textContent = "Speech unavailable";
       return;
     }
-    els.play.textContent = "Stop";
-    els.play.setAttribute("aria-pressed", "true");
+    paintPlayButton(true);
+  }
+
+  function onRateClick() {
+    rateIndex = (rateIndex + 1) % RATES.length;
+    els.playRate.textContent = RATES[rateIndex] + "\u00d7";
+    if (window.speechSynthesis && window.speechSynthesis.speaking) {
+      var brief = briefString(dayOf(cur)).trim();
+      if (brief) {
+        startSpeech(brief);
+        paintPlayButton(true);
+      }
+    }
   }
 
   function mergeIn(remote) {
@@ -247,13 +349,24 @@
   function autoLoad() {
     showConnect();
     if (!hasToken()) {
-      els.syncLabel.textContent = "Not connected";
+      els.syncLabel.textContent = "Local mode";
       return;
     }
     els.syncLabel.textContent = "Syncing\u2026";
     GhSync.load("mirror", mergeIn).then(function () {
       els.syncLabel.textContent = "Synced";
       showConnect();
+    }, function (err) {
+      fail(err);
+    });
+  }
+
+  function connectAndLoad() {
+    els.syncLabel.textContent = "Syncing\u2026";
+    GhSync.load("mirror", mergeIn).then(function () {
+      els.syncLabel.textContent = "Synced";
+      showConnect();
+      try { document.dispatchEvent(new CustomEvent("mirror-connected")); } catch (err) {}
     }, function (err) {
       fail(err);
     });
@@ -266,22 +379,28 @@
   }
 
   els.play.addEventListener("click", onPlay);
-  els.connectBtn.addEventListener("click", function () {
-    GhSync.load("mirror", mergeIn).then(function () {
-      els.syncLabel.textContent = "Synced";
-      showConnect();
-    }, function (err) {
-      fail(err);
-    });
-  });
-  window.addEventListener("hashchange", function () {
+  els.playRate.addEventListener("click", onRateClick);
+  els.connectBtn.addEventListener("click", connectAndLoad);
+  els.todayLink.addEventListener("click", function (event) {
+    event.preventDefault();
+    location.hash = "";
     showToday();
   });
+
+  document.addEventListener("mirror-connect-request", connectAndLoad);
+  window.addEventListener("hashchange", showToday);
   document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "visible" && cur !== lisbonDay() && !/^\d{4}-\d{2}-\d{2}$/.test(location.hash.replace(/^#/, ""))) {
-      showToday();
+    if (document.visibilityState === "visible") {
+      if (cur !== lisbonDay() && !/^\d{4}-\d{2}-\d{2}$/.test(location.hash.replace(/^#/, ""))) {
+        showToday();
+      }
+      if (hasToken()) autoLoad();
     }
   });
+
+  refreshTimer = window.setInterval(function () {
+    if (document.visibilityState === "visible" && hasToken()) autoLoad();
+  }, 60000);
 
   showToday();
   autoLoad();

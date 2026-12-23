@@ -126,12 +126,99 @@
     return Math.max(1, Math.round(words.length / 150));
   }
 
+  function parseBrief(text) {
+    var raw = typeof text === "string" ? text.trim() : "";
+    var lines;
+    var blocks = [];
+    var hasLabeled = false;
+    var i;
+    var line;
+    var match;
+    var labelKey;
+    var kind;
+    if (!raw) return { mode: "empty", blocks: [] };
+    lines = raw.split(/\r?\n+/).map(function (l) { return l.trim(); }).filter(Boolean);
+    if (lines.length <= 1) {
+      return { mode: "prose", blocks: [{ kind: "paragraph", label: "", text: raw }] };
+    }
+    for (i = 0; i < lines.length; i++) {
+      line = lines[i];
+      match = line.match(/^(Prioridade|Priority|Hoje|Today|Em breve|Upcoming|Next|Corpo|Body|Mente|Mind|Foco|Focus|Nota|Note)\s*:\s*(.+)$/i);
+      if (match) {
+        hasLabeled = true;
+        labelKey = match[1].toLowerCase();
+        if (labelKey === "prioridade" || labelKey === "priority" || labelKey === "foco" || labelKey === "focus") kind = "priority";
+        else if (labelKey === "hoje" || labelKey === "today") kind = "today";
+        else if (labelKey === "em breve" || labelKey === "upcoming" || labelKey === "next") kind = "upcoming";
+        else kind = "section";
+        blocks.push({ kind: kind, label: match[1], text: match[2].trim() });
+      } else if (i === lines.length - 1 && /\?/.test(line) && line.length <= 160) {
+        blocks.push({ kind: "checkin", label: "Check-in", text: line });
+      } else if (i === 0 && /°\s*C|\d+\s*[–-]\s*\d+\s*°/i.test(line)) {
+        blocks.push({ kind: "weather", label: "Outlook", text: line });
+      } else {
+        blocks.push({ kind: "paragraph", label: "", text: line });
+      }
+    }
+    return { mode: hasLabeled ? "structured" : "prose", blocks: blocks };
+  }
+
+  function weatherMeta(weather, hubWeather) {
+    var code = weather && typeof weather.code === "number" && Number.isFinite(weather.code) ? weather.code : null;
+    var emoji = hubWeather && typeof hubWeather.emoji === "string" && hubWeather.emoji.trim() ? hubWeather.emoji.trim() : "";
+    var icon = "sun";
+    var condition = "";
+    if (code === 0) {
+      icon = "sun";
+      condition = "Clear";
+    } else if (code === 1 || code === 2) {
+      icon = "partly-cloudy";
+      condition = "Partly cloudy";
+    } else if (code === 3) {
+      icon = "cloud";
+      condition = "Overcast";
+    } else if (code === 45 || code === 48) {
+      icon = "fog";
+      condition = "Fog";
+    } else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) {
+      icon = "rain";
+      condition = "Rain";
+    } else if ((code >= 71 && code <= 77) || code === 85 || code === 86) {
+      icon = "snow";
+      condition = "Snow";
+    } else if (code >= 95 && code <= 99) {
+      icon = "storm";
+      condition = "Storm";
+    }
+    return {
+      code: code,
+      icon: icon,
+      condition: condition,
+      emoji: emoji,
+      hiC: weather && Number.isFinite(weather.hiC) ? Math.round(weather.hiC) : null,
+      loC: weather && Number.isFinite(weather.loC) ? Math.round(weather.loC) : null,
+      rainMm: weather && Number.isFinite(weather.rainMm) ? weather.rainMm : null
+    };
+  }
+
+  function detectSpeechLang(text) {
+    var sample = typeof text === "string" ? text.toLowerCase() : "";
+    if (!sample) return "en-US";
+    if (/\b(hoje|amanhã|manhã|chuva|prioridade|ginásio|tese|casaco|sem chuva|em breve|nevoeiro|seco|noite)\b|[ãõçáéíóúàêô]/.test(sample)) {
+      return "pt-PT";
+    }
+    return "en-US";
+  }
+
   var api = {
     blankStore: blankStore,
     label: label,
     mergeStores: mergeStores,
     minutes: minutes,
-    lisbonToday: lisbonToday
+    lisbonToday: lisbonToday,
+    parseBrief: parseBrief,
+    weatherMeta: weatherMeta,
+    detectSpeechLang: detectSpeechLang
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;

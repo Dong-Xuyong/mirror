@@ -4,100 +4,279 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f6f4ef">
-  <title>Brief</title>
+  <title>Mirror — Morning Brief &amp; News</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23ffffff' stroke-width='2.5'/%3E%3C/svg%3E">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Encode+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="dong-ui/theme.css">
-  <link rel="stylesheet" href="/ui/shell.css?v=1">
-  <link rel="stylesheet" href="styles.css?v=9">
+  <link rel="stylesheet" href="styles.css?v=10">
   <script src="dong-ui/theme.js"></script>
 </head>
-<body class="dx">
-  <header class="dx-header">
-    <h1 id="app-title" class="dx-title"><a class="dx-title-link" href="https://dong-xuyong.github.io/" aria-label="Back to apps hub">Brief</a></h1>
-    <div class="dx-actions">
-      <span id="sync-label"></span>
-      <button type="button" data-dong-theme-toggle aria-label="Toggle color theme"></button>
+<body>
+  <header class="dong-topbar nav-glass">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <a class="hub-link" href="/" aria-label="Back to Hub">
+          <span aria-hidden="true">&larr;</span>
+          <span>Hub</span>
+        </a>
+        <span class="topbar-sep" aria-hidden="true">/</span>
+        <h1 id="app-title" class="topbar-title">Mirror</h1>
+      </div>
+      <div class="topbar-actions">
+        <span id="sync-label" class="sync-pill" aria-live="polite"></span>
+      </div>
     </div>
   </header>
-  <main class="dx-main">
-    <nav class="mode-tabs dx-tabs" role="tablist" aria-label="Mirror">
-      <button type="button" class="dx-tab" id="tab-brief" role="tab" aria-selected="true" aria-controls="panel-brief">Brief</button>
-      <button type="button" class="dx-tab" id="tab-swipe" role="tab" aria-selected="false" aria-controls="panel-swipe" tabindex="-1">Swipe</button>
-      <button type="button" class="dx-tab" id="tab-saved" role="tab" aria-selected="false" aria-controls="panel-saved" tabindex="-1">Saved</button>
+
+  <main class="mirror-main">
+    <nav class="mode-tabs" role="tablist" aria-label="Mirror sections">
+      <button type="button" class="mode-tab" id="tab-brief" role="tab" aria-selected="true" aria-controls="panel-brief">
+        <span>Brief</span>
+      </button>
+      <button type="button" class="mode-tab" id="tab-swipe" role="tab" aria-selected="false" aria-controls="panel-swipe" tabindex="-1">
+        <span>News</span>
+        <span id="tab-news-badge" class="tab-badge" hidden></span>
+      </button>
+      <button type="button" class="mode-tab" id="tab-saved" role="tab" aria-selected="false" aria-controls="panel-saved" tabindex="-1">
+        <span>Saved</span>
+        <span id="tab-saved-badge" class="tab-badge" hidden></span>
+      </button>
     </nav>
-    <div id="panel-brief" class="mode-panel" role="tabpanel" aria-labelledby="tab-brief">
-      <p id="weather" class="weather-line dx-card"></p>
-      <a class="journal-link dx-btn dx-btn--ghost" href="https://dong-xuyong.github.io/journal/">Open journal</a>
-      <section id="sunlight" class="dx-card"></section>
-      <section id="brief" class="dx-card">
-        <button type="button" id="play" class="dx-btn" aria-pressed="false">Play</button>
-        <span id="mins" class="mins"></span>
-        <p id="brief-text"></p>
-      </section>
-    </div>
-    <div id="panel-swipe" class="mode-panel" role="tabpanel" aria-labelledby="tab-swipe" hidden>
-      <p id="swipe-live" class="sr-only" aria-live="polite"></p>
-      <section class="swipe-progress dx-card">
-        <div class="swipe-progress-row">
-          <div class="goal-ring" id="swipe-ring-wrap" role="img" aria-label="0 of 20 cards today">
-            <svg viewBox="0 0 120 120" aria-hidden="true">
-              <circle class="goal-ring-track" cx="60" cy="60" r="46"></circle>
-              <circle class="goal-ring-value" id="swipe-ring" cx="60" cy="60" r="46"></circle>
-            </svg>
-            <div class="goal-ring-label">
-              <strong id="swipe-count">0/20</strong>
-              <span>today</span>
+
+    <!-- MORNING BRIEF PANEL -->
+    <div id="panel-brief" class="mode-panel brief-layout" role="tabpanel" aria-labelledby="tab-brief">
+      <div class="brief-primary">
+        <section class="ui-card hero-card" aria-label="Today's outlook">
+          <div class="hero-date-row">
+            <p id="brief-date" class="eyebrow"></p>
+            <a id="brief-today-link" class="date-reset" href="#" hidden>Back to today</a>
+          </div>
+          <div class="weather-hero">
+            <div id="weather-icon" class="weather-icon" aria-hidden="true"></div>
+            <div class="weather-copy">
+              <p id="weather" class="weather-summary"></p>
+              <p id="weather-sub" class="weather-sub" hidden></p>
+            </div>
+            <div id="weather-temps" class="weather-temps" hidden></div>
+          </div>
+          <div id="sunlight" class="sun-strip" aria-label="Sunlight and caffeine"></div>
+        </section>
+
+        <section id="brief" class="ui-card brief-card" aria-label="Morning brief">
+          <div class="card-head">
+            <span class="eyebrow">Morning Brief</span>
+            <span id="mins" class="meta-num"></span>
+          </div>
+          <div class="brief-controls">
+            <button type="button" id="play" class="ui-btn play-btn" aria-pressed="false">
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+              <span id="play-label">Listen</span>
+            </button>
+            <button type="button" id="play-rate" class="ui-btn ui-btn-ghost rate-btn" aria-label="Speech speed">1&times;</button>
+            <a class="ui-btn ui-btn-ghost journal-link" href="https://dong-xuyong.github.io/journal/">
+              <span>Journal</span>
+              <span aria-hidden="true">&nearr;</span>
+            </a>
+          </div>
+          <div id="brief-text" class="brief-body"></div>
+        </section>
+      </div>
+
+      <aside class="brief-secondary" aria-label="News preview and daily concept">
+        <section id="brief-headlines" class="ui-card digest-card">
+          <div class="card-head">
+            <div class="card-head-left">
+              <span class="eyebrow">Today's Signal</span>
+              <span id="digest-count" class="ui-chip ui-chip--subtle meta-num"></span>
+            </div>
+            <button type="button" id="digest-open-all" class="text-btn">Open News &rarr;</button>
+          </div>
+          <div id="digest-list" class="digest-list"></div>
+          <p id="digest-empty" class="digest-empty" hidden></p>
+          <div class="digest-footer">
+            <button type="button" id="digest-cta-swipe" class="ui-btn digest-cta">Start 60s Swipe</button>
+            <button type="button" id="digest-cta-list" class="ui-btn ui-btn-ghost">Scan list</button>
+          </div>
+        </section>
+
+        <section id="brief-wiki" class="ui-card wiki-spot" hidden>
+          <div class="card-head">
+            <span class="eyebrow">Wiki Concept</span>
+            <div class="wiki-spot-actions">
+              <button type="button" id="wiki-shuffle" class="text-btn" aria-label="Next wiki concept">Shuffle</button>
+              <button type="button" id="wiki-save" class="text-btn" aria-label="Save wiki concept">Save</button>
             </div>
           </div>
-          <div class="swipe-progress-copy">
-            <p id="swipe-today">Today · 0 / 20</p>
-            <div id="swipe-bar" class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="20" aria-valuenow="0" aria-label="Today's progress">
-              <div id="swipe-fill" class="progress-fill"></div>
+          <h2 id="wiki-title" class="wiki-spot-title"></h2>
+          <p id="wiki-body" class="wiki-spot-body"></p>
+          <a id="wiki-link" class="source-link" target="_blank" rel="noopener noreferrer">Open in Wiki &nearr;</a>
+        </section>
+      </aside>
+    </div>
+
+    <!-- NEWS (SWIPE + LIST) PANEL -->
+    <div id="panel-swipe" class="mode-panel narrow-panel" role="tabpanel" aria-labelledby="tab-swipe" hidden>
+      <p id="swipe-live" class="sr-only" aria-live="polite"></p>
+
+      <section class="ui-card triage-bar" aria-label="Today's triage progress">
+        <div class="triage-top">
+          <div class="triage-left">
+            <div class="goal-ring" id="swipe-ring-wrap" role="img" aria-label="0 of 20 cards today">
+              <svg viewBox="0 0 120 120" aria-hidden="true">
+                <circle class="goal-ring-track" cx="60" cy="60" r="46"></circle>
+                <circle class="goal-ring-value" id="swipe-ring" cx="60" cy="60" r="46"></circle>
+              </svg>
+              <div class="goal-ring-label">
+                <strong id="swipe-count" class="meta-num">0/20</strong>
+              </div>
             </div>
-            <p id="swipe-sync" class="swipe-sync"></p>
+            <div class="triage-copy">
+              <div class="triage-headline-row">
+                <p id="swipe-today" class="triage-title meta-num">Today &middot; 0 / 20</p>
+                <span id="swipe-fresh" class="ui-chip ui-chip--fresh meta-num" hidden></span>
+              </div>
+              <p id="swipe-sync" class="triage-sub"></p>
+            </div>
+          </div>
+          <div class="triage-controls">
+            <div class="view-toggle" role="group" aria-label="News layout">
+              <button type="button" id="view-cards" class="view-btn is-active" aria-pressed="true">Swipe</button>
+              <button type="button" id="view-list" class="view-btn" aria-pressed="false">List</button>
+            </div>
           </div>
         </div>
+        <div id="swipe-bar" class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="20" aria-valuenow="0" aria-label="Today's progress">
+          <div id="swipe-fill" class="progress-fill"></div>
+        </div>
       </section>
-      <div class="topic-chips" role="group" aria-label="Topic">
-        <button type="button" class="chip is-active" data-topic="all" aria-pressed="true">All</button>
-        <button type="button" class="chip" data-topic="ai" aria-pressed="false">AI/tech</button>
-        <button type="button" class="chip" data-topic="fitness" aria-pressed="false">Fitness</button>
-        <button type="button" class="chip" data-topic="academic" aria-pressed="false" title="Thesis and academic news: GenAI, RAG, information systems">Thesis</button>
+
+      <div id="topic-chips" class="topic-chips" role="group" aria-label="Filter by topic"></div>
+
+      <div id="swipe-notice" class="notice-strip" hidden>
+        <p id="swipe-notice-text" class="notice-text"></p>
+        <button type="button" id="swipe-notice-connect" class="text-btn" hidden>Connect GitHub</button>
       </div>
-      <p id="swipe-status" class="dx-card" hidden></p>
-      <article id="swipe-card" class="swipe-card dx-card" tabindex="0" hidden aria-roledescription="news card">
-        <p id="swipe-gesture" class="swipe-gesture" aria-hidden="true"></p>
-        <p id="swipe-topic" class="topic-pill"></p>
-        <h2 id="swipe-headline"></h2>
-        <p id="swipe-summary"></p>
-        <p class="swipe-meta"><a id="swipe-link" target="_blank" rel="noopener noreferrer"></a></p>
-      </article>
-      <div id="swipe-actions" class="swipe-actions" hidden>
-        <button type="button" id="swipe-skip" class="dx-btn dx-btn--ghost">Skip</button>
-        <button type="button" id="swipe-save" class="dx-btn dx-btn--ghost">Save</button>
-        <button type="button" id="swipe-understood" class="dx-btn">Understood</button>
+
+      <p id="swipe-status" class="ui-card status-card" hidden></p>
+
+      <!-- SWIPE CARD MODE -->
+      <div id="swipe-deck-wrap" class="swipe-deck-wrap">
+        <div class="swipe-stage">
+          <div id="swipe-peek" class="ui-card swipe-peek" aria-hidden="true" hidden>
+            <p id="swipe-peek-topic" class="ui-chip"></p>
+            <p id="swipe-peek-headline" class="swipe-peek-headline"></p>
+          </div>
+
+          <article id="swipe-card" class="ui-card swipe-card" tabindex="0" hidden aria-roledescription="news card">
+            <p id="swipe-gesture" class="swipe-gesture" aria-hidden="true"></p>
+            <div class="card-meta-row">
+              <span id="swipe-topic" class="ui-chip"></span>
+              <span id="swipe-read-time" class="read-time meta-num"></span>
+            </div>
+            <h2 id="swipe-headline" class="swipe-headline"></h2>
+            <p id="swipe-summary" class="swipe-summary"></p>
+            <button type="button" id="swipe-expand" class="text-btn expand-btn" hidden>Read more</button>
+            <div id="swipe-why" class="why-box" hidden>
+              <span class="why-label">Why it matters</span>
+              <p id="swipe-why-text" class="why-text"></p>
+            </div>
+            <div class="swipe-card-foot">
+              <span id="swipe-source-meta" class="swipe-source meta-num"></span>
+              <a id="swipe-link" class="source-link" target="_blank" rel="noopener noreferrer">Open &nearr;</a>
+            </div>
+          </article>
+        </div>
+
+        <div id="swipe-actions" class="swipe-actions" hidden>
+          <button type="button" id="swipe-skip" class="ui-btn ui-btn-ghost action-btn action-skip">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            <span>Dismiss</span>
+          </button>
+          <button type="button" id="swipe-save" class="ui-btn ui-btn-ghost action-btn action-save">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+            <span>Save</span>
+          </button>
+          <button type="button" id="swipe-understood" class="ui-btn action-btn action-done">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+            <span>Got it</span>
+          </button>
+        </div>
+
+        <div id="swipe-footer-row" class="swipe-footer-row" hidden>
+          <p id="swipe-legend" class="swipe-legend">Swipe &larr; dismiss &middot; &uarr; save &middot; &rarr; got it</p>
+          <button type="button" id="swipe-undo" class="text-btn undo-btn" hidden>Undo</button>
+        </div>
       </div>
-      <p id="swipe-legend" class="swipe-legend" hidden>Swipe left to skip, right for understood, up to save.</p>
-      <section id="swipe-done" class="swipe-done dx-card" hidden>
-        <p id="swipe-done-text"></p>
-        <button type="button" id="swipe-more" class="dx-btn" hidden>Study more</button>
-        <button type="button" id="swipe-open-saved" class="dx-btn dx-btn--ghost">Saved</button>
+
+      <!-- LIST / QUICK READ MODE -->
+      <div id="swipe-list-wrap" class="swipe-list-wrap" hidden>
+        <div id="list-toolbar" class="list-toolbar" hidden>
+          <span id="list-count" class="list-count meta-num"></span>
+          <button type="button" id="list-mark-all" class="text-btn">Mark all read</button>
+        </div>
+        <div id="swipe-list" class="news-list"></div>
+        <div id="triaged-section" class="triaged-section" hidden>
+          <button type="button" id="triaged-toggle" class="ui-btn ui-btn-ghost triaged-toggle" aria-expanded="false">
+            <span id="triaged-toggle-label">Cleared today</span>
+          </button>
+          <div id="triaged-list" class="news-list triaged-list" hidden></div>
+        </div>
+      </div>
+
+      <!-- CAUGHT UP STATE -->
+      <section id="swipe-done" class="ui-card swipe-done" hidden>
+        <div class="done-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+        </div>
+        <h2 id="swipe-done-title" class="done-title">You're all caught up</h2>
+        <p id="swipe-done-text" class="done-text"></p>
+        <div id="swipe-done-stats" class="done-stats meta-num"></div>
+        <div class="done-actions">
+          <button type="button" id="swipe-open-saved" class="ui-btn">Review Saved</button>
+          <button type="button" id="swipe-more" class="ui-btn ui-btn-ghost" hidden>Study more</button>
+          <button type="button" id="swipe-browse-wiki" class="ui-btn ui-btn-ghost" hidden>Browse Wiki</button>
+          <button type="button" id="swipe-review-cleared" class="ui-btn ui-btn-ghost">Show cleared</button>
+        </div>
       </section>
     </div>
-    <div id="panel-saved" class="mode-panel" role="tabpanel" aria-labelledby="tab-saved" hidden>
-      <div id="saved-list"></div>
-      <p id="saved-empty" class="dx-card">Nothing saved yet. Swipe up or tap Save on a card.</p>
+
+    <!-- SAVED PANEL -->
+    <div id="panel-saved" class="mode-panel narrow-panel" role="tabpanel" aria-labelledby="tab-saved" hidden>
+      <div class="saved-head">
+        <span id="saved-count-label" class="eyebrow meta-num">Saved</span>
+        <div id="saved-chips" class="topic-chips saved-chips" role="group" aria-label="Filter saved by topic" hidden></div>
+      </div>
+      <div id="saved-list" class="news-list"></div>
+      <div id="saved-empty" class="ui-card empty-card">
+        <p class="empty-title">Nothing saved yet</p>
+        <p class="empty-copy">Swipe up or tap Save on any news or wiki card to keep it here for deeper reading.</p>
+        <button type="button" id="saved-go-news" class="ui-btn">Browse News</button>
+      </div>
     </div>
   </main>
-  <footer id="connect" hidden>
-    <button type="button" id="connect-btn" class="dx-btn">Connect GitHub</button>
+
+  <footer id="connect" class="connect-bar" hidden>
+    <div class="ui-card connect-card">
+      <div class="connect-copy">
+        <p class="connect-title">Connect GitHub sync</p>
+        <p class="connect-sub">Load your private Morning Brief &amp; daily News feed.</p>
+      </div>
+      <button type="button" id="connect-btn" class="ui-btn connect-btn">Connect</button>
+    </div>
   </footer>
+
+  <div id="mirror-toast" class="mirror-toast" role="status" aria-live="polite" hidden>
+    <span id="toast-text" class="toast-text"></span>
+    <button type="button" id="toast-undo" class="toast-undo" hidden>Undo</button>
+  </div>
+
   <script src="dong-ui/gh-sync.js"></script>
-  <script src="core.js?v=5"></script>
-  <script src="swipe-core.js?v=1"></script>
-  <script src="app.js?v=7"></script>
-  <script src="swipe.js?v=2"></script>
+  <script src="core.js?v=6"></script>
+  <script src="swipe-core.js?v=2"></script>
+  <script src="app.js?v=8"></script>
+  <script src="swipe.js?v=3"></script>
 </body>
 </html>

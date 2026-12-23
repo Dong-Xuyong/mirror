@@ -16,4 +16,4 @@ Mood, sleep, and the day's priorities are logged in the [journal](https://dong-x
 
 CONTRACT.md is the writer spec for the brief. It does not describe the swipe feed.
 
-Tests: `node tests/gh-sync-merge.test.mjs` and `node tests/swipe-core.test.mjs`.
+Tests: `node tests/gh-sync-merge.test.mjs`, `node tests/core.test.mjs`, and `node tests/swipe-core.test.mjs`.
